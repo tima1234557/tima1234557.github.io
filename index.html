@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080807">
+<meta name="description" content="陳冠廷 Tim Chen 的影像與 3D 作品集。探索動態攝影、影片剪輯、AI 輔助合成和場景美術。">
+<title>Tim Chen 陳冠廷 — 影像與 3D 作品集</title>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="vendor/three.min.js"></script>
+<script defer src="projects.js"></script>
+<script defer src="previews/media.js"></script>
+<script defer src="signature.js"></script>
+<script defer src="wall.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5.8 3.4Q5.8 2.2 7 2.9L21 11.3Q22 12 21 12.7L7 21.1Q5.8 21.8 5.8 20.6Z"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+ <symbol id="grid" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h8.55v8.55H2zM13.45 2H22v8.55h-8.55zM2 13.45h8.55V22H2zM13.45 13.45H22V22h-8.55z"/></symbol>
+ <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6"/><ellipse cx="12" cy="12" rx="11.3" ry="3.4" transform="rotate(-32 12 12)"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+ <symbol id="mouse" viewBox="0 0 24 24"><rect x="5.5" y="1" width="13" height="22" rx="6.5"/><path d="M12 6v4"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></symbol>
+ <symbol id="forward" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+ <symbol id="mailIcon" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></symbol>
+ <symbol id="insta" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1.2" stroke="none" fill="currentColor"/></symbol>
+</svg>
+<main id="stage">
+ <div class="sky" aria-hidden="true"><canvas id="dust"></canvas></div>
+ <div id="wall" aria-label="環繞作品牆" role="group">
+  <div id="hit"></div>
+ </div>
+ <div class="identity" id="identity">
+  <h1><span class="sr">陳冠廷 Tim Chen</span><canvas id="signature" aria-hidden="true"></canvas></h1>
+  <p>動態攝影 <b>/</b> 影片剪輯 <b>/</b> 3D 美術</p>
+ </div>
+ <div id="dimmer"></div>
+ <header class="top">
+  <button class="brand" data-page="about" aria-label="關於陳冠廷 Tim Chen"><img src="assets/mark.svg" alt=""><strong>TIM CHEN</strong><span>陳冠廷</span></button>
+  <div class="topLinks">
+   <button class="topContact" data-page="contact">聯絡合作</button>
+   <button class="reel" data-page="reel"><svg><use href="#play"/></svg><span>SHOWREEL</span><small>24–26</small></button>
+  </div>
+ </header>
+ <div class="bottom">
+  <button class="index" data-page="work"><svg><use href="#grid"/></svg>作品索引</button>
+  <div class="help"><span><svg><use href="#mouse"/></svg>捲動或拖曳探索</span><button id="motion" aria-label="暫停動態" title="暫停動態"><svg><use href="#pause"/></svg></button></div>
+ </div>
+ <div class="navShell">
+   <nav id="nav" aria-label="主選單" inert>
+     <button data-page="wall">作品牆</button><button data-page="work">作品索引</button><button data-page="about">關於我</button><button data-page="contact">聯絡合作</button>
+   </nav>
+   <button id="toggle" aria-controls="nav" aria-expanded="false" aria-label="開啟選單"><i></i><i></i><i></i></button>
+ </div>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+ <div class="sheetbar">
+   <button id="back"><svg><use href="#orbit"/></svg><span>回作品牆</span></button>
+   <span id="sectionName"></span>
+   <div class="barEnd">
+    <button class="pickFilm" id="pickFilm" hidden>接案選片</button>
+    <button class="barContact" data-page="contact">聯絡合作<svg aria-hidden="true"><use href="#out"/></svg></button>
+    <button aria-label="關閉" id="close"><svg><use href="#x"/></svg></button>
+   </div>
+ </div>
+ <div id="reader" tabindex="-1"><div id="content"></div></div>
+</dialog>
+<div id="cursor" aria-hidden="true"></div>
+<noscript>請開啟 JavaScript 以瀏覽互動作品牆。<a href="https://www.youtube.com/watch?v=G1U1Qlhq5wU">陳冠廷 Showreel</a></noscript>
+</body>
+</html>
