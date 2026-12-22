@@ -7,13 +7,13 @@
 <meta name="description" content="陳冠廷 Tim Chen 的影像與 3D 作品集。探索動態攝影、影片剪輯、AI 輔助合成和場景美術。">
 <title>Tim Chen 陳冠廷 — 影像與 3D 作品集</title>
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=mobile1">
 <script defer src="vendor/three.min.js"></script>
 <script defer src="projects.js"></script>
 <script defer src="previews/media.js"></script>
 <script defer src="signature.js"></script>
-<script defer src="wall.js"></script>
-<script defer src="app.js"></script>
+<script defer src="wall.js?v=mobile1"></script>
+<script defer src="app.js?v=mobile1"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -37,6 +37,11 @@
  <div class="identity" id="identity">
   <h1><span class="sr">陳冠廷 Tim Chen</span><canvas id="signature" aria-hidden="true"></canvas></h1>
   <p>動態攝影 <b>/</b> 影片剪輯 <b>/</b> 3D 美術</p>
+  <div class="orbitControls" role="group" aria-label="旋轉作品牆">
+    <button aria-label="上一張" data-step="-1"><svg aria-hidden="true"><use href="#forward"/></svg></button>
+    <output id="orbitPosition" aria-live="polite"></output>
+    <button aria-label="下一張" data-step="1"><svg aria-hidden="true"><use href="#forward"/></svg></button>
+  </div>
  </div>
  <div id="dimmer"></div>
  <header class="top">
@@ -48,6 +53,8 @@
  </header>
  <div class="bottom">
   <button class="index" data-page="work"><svg><use href="#grid"/></svg>作品索引</button>
+  <button class="mobileLink" data-page="about">關於我</button>
+  <button class="mobileLink" data-page="contact">聯絡合作<svg aria-hidden="true"><use href="#out"/></svg></button>
   <div class="help"><span><svg><use href="#mouse"/></svg>捲動或拖曳探索</span><button id="motion" aria-label="暫停動態" title="暫停動態"><svg><use href="#pause"/></svg></button></div>
  </div>
  <div class="navShell">

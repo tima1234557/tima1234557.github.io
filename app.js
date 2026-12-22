@@ -33,7 +33,7 @@
  function tiles(){
    const items=selection(filter);
    return items.map((w,i)=>`<button class="entry" data-page="${w.id}" aria-label="${w.title}">
-      <span class="cover">${image(w.cover,'')}<span class="go">${icon(w.video?'play':'out')}</span></span>
+      <span class="cover">${image(w.cover,'')}<span class="go">${icon(w.external?'out':w.video?'play':'plus')}</span></span>
       <span class="caption"><small>${number(i+1)}</small><strong>${w.title}</strong><span>${w.category}</span></span>
    </button>`).join('');
  }
@@ -107,6 +107,9 @@
      <div class="viewer">${image(w.cover,w.title)}${play}</div>
      <header class="credits">
        <div class="titleBlock">
+         ${pair?`<nav class="quickNav" aria-label="快速切換作品">
+           ${pair.map((item,i)=>`<button data-page="${item.id}" aria-label="${i?'下一件':'上一件'}作品，${item.title}">${icon('forward')}</button>`).join('')}
+         </nav>`:''}
          <p class="kicker">${w.kind}</p>
          <h2 id="sheetTitle" class="${w.full?.length>13?'long':''}">${heading}</h2>
          <p class="role">${w.role}</p>
@@ -226,6 +229,21 @@
     else closing=setTimeout(done,moved?355:260);
  }
  function bindPage(view){
+    const viewer=$('.viewer'),quick=$('.quickNav');
+    if(viewer&&quick){
+       let start;
+       viewer.addEventListener('touchstart',e=>{
+          start=e.touches.length===1&&quick.offsetWidth?e.touches[0]:null;
+       },{passive:true});
+       viewer.addEventListener('touchend',e=>{
+          if(!start||e.touches.length)return;
+          const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+          start=null;
+          if(Math.abs(dx)<58||Math.abs(dx)<1.6*Math.abs(dy))return;
+          if(e.cancelable)e.preventDefault();
+          navigate(quick.children[dx<0?1:0].dataset.page);
+       },{passive:false});
+    }
     const input=$('.compare input');
     if(input){
        input.value=view.split??50;
@@ -278,6 +296,9 @@
        if(!fly($('.viewer'),source)&&!fly(target?.querySelector('.cover'),returning,true))fade(content);
     }
  }
+ matchMedia('(max-width:710px),(max-height:550px) and (orientation:landscape)').addEventListener('change',()=>{
+    if(menu)setMenu(false);
+ });
  function navigate(id,mode='open'){
     if(id!=='wall'&&!pageIds.includes(id))return;
     if(id==='wall'){goBack(true);return}

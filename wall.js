@@ -3,13 +3,15 @@ function buildWall(onSelect){
  const $=s=>document.querySelector(s), wall=$('#wall'), hit=$('#hit'), cursor=$('#cursor'), sign=createSignature();
  const PI=Math.PI, TAU=2*PI, STEP=TAU/PORTFOLIO.length;
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
- let width=1,height=1,dist,portrait,cardW,cardH,tagH,ratio,scene,camera,renderer,force=true;
+ let width=1,height=1,dist,phoneLayout,cardW,cardH,tagH,ratio,scene,camera,renderer,force=true;
  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches, blocked=false,inMenu=false;
  let lastTime=0,clock=0,spin=0,target=0,drift=0,over=null,drag=null,scrollEnd=0,first=performance.now();
  const pointer={x:-1000,y:-1000,live:false}, parallax={x:0,y:0};
  let lastPoint=0,scrollBase=0,swirl=0,touchTimer=0,settle=0,focusSince=0,touchFocus=false;
  const sky=$('#dust');
- let slots=[];
+ const identity=$('#identity'),position=$('#orbitPosition');
+ let slots=[],leadIndex=-1;
+ const compactPhone=matchMedia('(max-width:710px), (max-height:550px) and (orientation:landscape)');
  try{
   scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(45,1,1,6000);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
@@ -107,15 +109,23 @@ function buildWall(onSelect){
    card.el.prepend(pic);card.pic=pic;
  }
  const cards=PORTFOLIO.map(makeCard);
+ // Pair the featured short with the high-resolution 3D scene on phones.
+ const phoneOrder=cards.slice();
+ const sceneIndex=cards.findIndex(c=>c.item.id==='office');
+ const opposite=cards.length/2;
+ if(sceneIndex>=0)[phoneOrder[opposite],phoneOrder[sceneIndex]]=[cards[sceneIndex],cards[opposite]];
+ let ring=cards;
  if(renderer)renderer.domElement.addEventListener('webglcontextlost',()=>{
     renderer.domElement.remove();renderer=null;
     for(const card of cards){card.mesh=null;fallback(card)}resize()
  },{once:true});
  function resize(){
-   width=wall.clientWidth;height=wall.clientHeight;ratio=width/height;portrait=ratio<=.64;
+   width=wall.clientWidth;height=wall.clientHeight;ratio=width/height;
+   phoneLayout=compactPhone.matches||ratio<=.64;
+   ring=phoneLayout?phoneOrder:cards;
    dist=Math.max(width*.81,height*1.08);
    if(renderer){
-     renderer.setPixelRatio(Math.min(devicePixelRatio,portrait?2.25:2,Math.sqrt(4900000/(width*height))));
+     renderer.setPixelRatio(Math.min(devicePixelRatio,phoneLayout?2.25:2,Math.sqrt(4900000/(width*height))));
      renderer.setSize(width,height,false);
      camera.aspect=ratio;camera.fov=2*Math.atan(height*.5/dist)*180/PI;camera.position.z=dist;camera.far=dist*4;camera.updateProjectionMatrix();
    }
@@ -123,9 +133,10 @@ function buildWall(onSelect){
    cardW=Math.round(Math.min(width*(ratio<1.1?.246:ratio<1.34?.218:.196),height*.315));
    tagH=clamp(Math.round(cardW*.094),20,28);
    cardH=Math.round(cardW*.546)+tagH;
-   wall.classList.toggle('compact',portrait);
+   wall.classList.toggle('compact',phoneLayout);
    wall.style.setProperty('--bar',tagH+'px');
-   if(portrait)slots=mobileRing();
+   if(phoneLayout)slots=ratio>1?wideRing():mobileRing();
+   else {identity.style.removeProperty('top');identity.style.removeProperty('width')}
    paintSky(width,height);sign.measure();force=true;
  }
  function setOver(c){
@@ -166,9 +177,10 @@ function buildWall(onSelect){
    if(!drag){hover(pick(e.target));return}
    if(drag.id!==e.pointerId)return;
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-   if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+   if(!drag.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?10:6))return;
    if(!drag.moved){drag.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';drag.moved=true;setOver(null);wall.classList.add('dragging')}
-   const diff=drag.axis==='x'?dx*drag.upper/(width*(portrait?.47:.31)):dy*drag.side/(height*(portrait?.16:.265));
+   const verticalPhone=phoneLayout&&ratio<=1;
+   const diff=drag.axis==='x'?dx*drag.upper/(width*(verticalPhone ? .4 : .31)):dy*drag.side/(height*(verticalPhone ? .145 : .265));
    const now=performance.now();
    target=drag.s+diff*STEP;
    drag.v=.52*drag.v+.48*(diff-drag.dx)*STEP/Math.max(10,now-drag.last);
@@ -182,18 +194,29 @@ function buildWall(onSelect){
    if(e.type==='pointerup'&&!d.moved&&d.card){
      if(e.pointerType==='touch'&&!paused){
        setOver(d.card);
-       touchTimer=setTimeout(()=>{if(!blocked&&!inMenu&&!drag)onSelect(d.card.item.id);releasePointer()},280);
+       touchTimer=setTimeout(()=>{if(!blocked&&!inMenu&&!drag)onSelect(d.card.item.id);releasePointer()},165);
        return;
      }
      else onSelect(d.card.item.id);
    }else{
-     if(d.moved&&!paused&&performance.now()-d.last<95)target+=clamp(d.v*145,-STEP*1.8,STEP*1.8);
+     if(d.moved&&!paused&&performance.now()-d.last<95){
+       const limit=phoneLayout?.62:1.8;
+       target+=clamp(d.v*(phoneLayout?85:145),-STEP*limit,STEP*limit);
+     }
      target=Math.round(target/STEP)*STEP;
-     touchFocus=portrait&&e.pointerType==='touch'&&d.moved&&e.type==='pointerup';
+     touchFocus=phoneLayout&&e.pointerType==='touch'&&d.moved&&e.type==='pointerup';
    }
    if(e.pointerType==='touch'||e.type!=='pointerup')releasePointer();
  }
  wall.addEventListener('pointerup',endDrag);wall.addEventListener('pointercancel',endDrag);
+ for(const button of identity.querySelectorAll('[data-step]')){
+   button.addEventListener('click',()=>{
+     if(blocked||inMenu||drag)return;
+     clearTimeout(touchTimer);scrollEnd=0;releasePointer();
+     target=(Math.round(target/STEP)-Number(button.dataset.step))*STEP;
+     touchFocus=!paused;
+   });
+ }
  wall.addEventListener('wheel',e=>{
    if(e.ctrlKey||blocked||inMenu||drag)return;
    e.preventDefault();touchFocus=false;setOver(null);
@@ -216,36 +239,51 @@ function buildWall(onSelect){
    if(want)card.vid.play().catch(()=>{card.failed=true;force=true});
    else card.vid.pause();
  }
- // The top and bottom stops get the two largest, level frames on phones.
+ // Fit two wide stills and six smaller stops between the actual safe-area bars.
  function mobileRing(){
-   const navTop=$('.top').getBoundingClientRect().bottom+16;
-   const navBottom=Math.min($('.bottom').getBoundingClientRect().top,$('.navShell').getBoundingClientRect().top)-14;
-   const half=(navBottom-navTop)/2;
-   const gap=clamp(height*.018,10,18);
-   const mainW=Math.min(width*.62,half*.78);
-   const mediumW=Math.min(width*.437,half*.58);
-   const smallW=Math.min(width*.255,half*.321);
-   const smallH=smallW*.56+29;
-   // Reserve a lane for the signature, credits and small side frames.
-   const spare=half-Math.max(half*.181,smallH/2+13,53)-gap;
-   const fit=Math.min(1,(spare-48)/(mainW*.554+mediumW*.54));
-   const mainH=mainW*.554*fit+25, medH=mediumW*.54*fit+23;
-   const mid=(navBottom+navTop)/2;
-   const top=navTop+mainH/2;
-   const upper=navTop+mainH+gap+medH/2;
-   const side=Math.max(width*.26,mediumW/2+12);
-   const edge=smallW/2+width*.027;
+   const margin=clamp(height*.017,8,20);
+   const navTop=$('.top').getBoundingClientRect().bottom+margin;
+   const navBottom=$('.bottom').getBoundingClientRect().top-margin;
+   const available=navBottom-navTop,mid=(navBottom+navTop)/2;
+   const gap=clamp(available*.02,7,18), bar=clamp(height*.04,27,38);
+   const band=clamp(available*.31,154,width*.63);
+   const mainH=Math.min((available-band)/2-gap,width*.52+bar);
+   const mainW=Math.min(width*.9,(mainH-bar)*2.55);
+   const lane=Math.min(band,(available-2*mainH)-2*gap);
+   const thumbH=(lane-gap*1.25)/3, offset=(lane-thumbH)/2;
+   const thumbW=Math.min(width*.202,thumbH*1.72);
+   const edge=width*.05+thumbW/2;
+   const top=mid-lane/2-gap-mainH/2;
+   identity.style.top=mid+'px';
+   identity.style.width=Math.min(width*.419,(lane-67)*1.8)+'px';
    return [
-    [width/2,top,mainW,mainH,25],[width-side,upper,mediumW,medH,23],
-    [width-edge,mid,smallW,smallH,29],[width-side,2*mid-upper,mediumW,medH,23],
-    [width/2,2*mid-top,mainW,mainH,25],[side,2*mid-upper,mediumW,medH,23],
-    [edge,mid,smallW,smallH,29],[side,upper,mediumW,medH,23]
+    [width/2,top,mainW,mainH,bar],[width-edge,mid-offset,thumbW,thumbH,0],
+    [width-edge,mid,thumbW,thumbH,0],[width-edge,mid+offset,thumbW,thumbH,0],
+    [width/2,2*mid-top,mainW,mainH,bar],[edge,mid+offset,thumbW,thumbH,0],
+    [edge,mid,thumbW,thumbH,0],[edge,mid-offset,thumbW,thumbH,0]
+   ];
+ }
+ function wideRing(){
+   const bounds=$('.top').getBoundingClientRect();
+   const room=$('.bottom').getBoundingClientRect().top-bounds.bottom;
+   const mid=bounds.bottom+room/2, gap=clamp(width*.016,8,16);
+   const band=clamp(bounds.width*.34,190,370);
+   const thumbW=(band-2*gap)/3,thumbH=Math.min(room*.19,thumbW*.7);
+   const mainW=Math.min((bounds.width-band)/2-gap,room*1.25);
+   const bar=clamp(height*.075,24,34),mainH=mainW*.5625+bar;
+   const side=(band+mainW)/2+gap,dy=(room-thumbH)/2-6;
+   identity.style.top=mid+'px';
+   identity.style.width=clamp((room-2*thumbH-75)*1.7,76,band*.72)+'px';
+   const small=(i,s)=>[width/2+i*(thumbW+gap),mid+s*dy,thumbW,thumbH,0];
+   return [
+     [width/2-side,mid,mainW,mainH,bar],small(-1,-1),small(0,-1),small(1,-1),
+     [width/2+side,mid,mainW,mainH,bar],small(1,1),small(0,1),small(-1,1)
    ];
  }
  function compact(a){
    const u=((a/STEP)%8+8)%8,idx=Math.floor(u),k=u-idx,p=slots[idx],q=slots[(idx+1)%8];
    const h=k*k*(3-2*k);
-   return p.map((v,j)=>v+(q[j]-v)*(j<2?k:h));
+   return p.map((v,j)=>v+(q[j]-v)*h);
  }
  function frame(t){
    requestAnimationFrame(frame);
@@ -253,7 +291,7 @@ function buildWall(onSelect){
    if(document.hidden||(blocked&&!force))return;
    const delta=Math.min(48,t-lastTime);
    if(paused&&!force&&!scrollEnd&&spin===target&&!drag&&t>settle)return;
-   if(!force&&delta<(paused?28:portrait?21:13))return;
+   if(!force&&delta<(paused?28:phoneLayout?21:13))return;
    if(force)settle=t+650;
    lastTime=t;
    if(!paused&&!inMenu)clock+=delta*.001;
@@ -268,30 +306,36 @@ function buildWall(onSelect){
    if(Math.abs(target-spin)<.00015)spin=target;
    if(!drag&&pointer.live&&t-lastPoint>2000&&matchMedia('(pointer:coarse)').matches)releasePointer();
    const moving=Math.abs(target-spin)>.04||drag?.moved;
-   if(touchFocus&&!moving&&!drag&&!inMenu){
+   const leadSlot=((-Math.round(spin/STEP)%cards.length)+cards.length)%cards.length;
+   if(position&&phoneLayout&&!moving&&leadIndex!==leadSlot){
+     leadIndex=leadSlot;
+     position.textContent=String(leadIndex+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
+     position.setAttribute('aria-label',position.textContent+' '+ring[leadIndex].item.title);
+   }
+   if(touchFocus&&!moving&&!drag&&!inMenu&&!blocked){
      touchFocus=false;
-     const lead=cards[((-Math.round(target/STEP)%cards.length)+cards.length)%cards.length];
+     const lead=ring[leadSlot];
      lead.fu=lead.fv=.5;setOver(lead);
    }
+   if(phoneLayout&&over&&!pointer.live&&t-focusSince>3800&&!over.el.matches(':focus-visible'))setOver(null);
    swirl+=((paused?0:clamp(drift*1.5,-.18,.18))-swirl)*.11;
    sky.style.transform='scale(1.09) rotate('+(swirl+.019*Math.sin(spin*2))+ 'rad)';
    if(!moving&&pointer.live&&!drag&&!inMenu&&t-lastPoint<1600&&!over)hover(pick(document.elementFromPoint(pointer.x,pointer.y)));
-   const canPan=!inMenu&&!paused&&pointer.live&&!portrait;
+   const canPan=!inMenu&&!paused&&pointer.live&&!phoneLayout;
    parallax.x+=((canPan?pointer.x/width-.5:0)-parallax.x)*.075;
    parallax.y+=((canPan?pointer.y/height-.5:0)-parallax.y)*.075;
-   for(const card of cards){
-     const i=card.index;
+   for(let i=0;i<ring.length;i++){
+     const card=ring[i];
      const on=over===card&&!inMenu&&!moving;
      card.focus+=((on?1:0)-card.focus)*(paused?1:1-Math.exp(-delta/(on?115:190)));
      const f=card.focus, a=i*STEP+spin, sx=Math.sin(a),sy=-Math.cos(a);
      // The physical frame stays at a stable apparent size along the orbit.
      let x,y,rx,ry,rz,z,scale,fw=cardW,fh=cardH,bar=tagH;
      const float=paused?0:Math.sin(clock*.58+i*2.71)*height*.005;
-     if(portrait){
+     if(phoneLayout){
        [x,y,fw,fh,bar]=compact(a);
-       if(card.item.title.length<11&&bar>25){fh-=bar-25;bar=25}
-       y+=float*.32;
-       rx=ry=rz=0;scale=1+f*.035;
+       y+=float*.18;
+       rx=ry=rz=0;scale=1+f*.018;
      }else{
        const tight=ratio<1.1;
        const hRadius=tight?.345:ratio<1.34?.355:.369;
@@ -318,11 +362,10 @@ function buildWall(onSelect){
        e.style.width=fw+'px';e.style.height=fh+'px';
        card.label.style.height=(strip+.65)+'px';
        if(card.pic)card.pic.style.height=(fh-strip)+'px';
-       e.classList.toggle('smallTile',portrait&&fw<width*.33);
-       e.classList.toggle('mainTile',portrait&&fw>width*.49);
-       e.classList.toggle('narrowTile',portrait&&fw>=width*.33&&fw<162);
+       card.label.hidden=phoneLayout&&strip<1;
+       card.label.style.opacity=phoneLayout?clamp((strip-16)/9):1;
      }
-     const dim=over&&over!==card&&!moving?.66:1;
+     const dim=over&&over!==card&&!moving?(phoneLayout?.88:.66):1;
      card.dim+=(dim-card.dim)*(paused?1:1-Math.exp(-delta/115));
      const opacity=intro*card.dim;
      e.style.opacity=opacity;
@@ -332,7 +375,7 @@ function buildWall(onSelect){
      const turn=Math.floor(clock/6.9)%5;
      const playingIds=[['wait','shibuya'],['office','music'],['roulette','client'],['shibuya','music'],['wait','office']][turn];
      const shouldPlay=!blocked&&!paused&&!inMenu&&!moving&&!document.hidden&&entry>.5&&
-       (over?on&&t-focusSince>500:playingIds.slice(0,portrait?1:2).includes(card.item.id));
+       (over?on&&t-focusSince>500:!phoneLayout&&playingIds.includes(card.item.id));
      play(card,shouldPlay);
      const useVideo=card.playing&&!card.failed&&card.vid.readyState>=2;
      if(card.mesh){
@@ -343,10 +386,10 @@ function buildWall(onSelect){
        u.frameAspect.value=fw/(fh-strip)/(aspect||16/9);
        u.crop.value=card.item.id==='cassette'?.07:!useVideo&&card.original&&['wait','music','shibuya'].includes(card.item.id)?.14:0;
        m.renderOrder=Math.round(1000+z+f*500);
-       u.amount.value=f;u.alpha.value=opacity;u.focus.value.set(card.fu,card.fv);
+       u.amount.value=phoneLayout&&bar>0?Math.max(f,.09*clamp(bar/25)):f;u.alpha.value=opacity;u.focus.value.set(card.fu,card.fv);
        u.photo.value=useVideo?card.vt:card.poster;
-       u.light.value=(over?.12:.59)+(.045*Math.cos(a*3));
-       u.bend.value=portrait?0:fw*.021;
+       u.light.value=(phoneLayout&&bar>0?.93:over?.12:.59)+(.045*Math.cos(a*3));
+       u.bend.value=phoneLayout?0:fw*.021;
        u.jitter.value=paused?0:.005*(1+Math.sin(clock*.49+i));
      }else{
        if(card.vid)card.vid.style.opacity=useVideo?'1':'0';
